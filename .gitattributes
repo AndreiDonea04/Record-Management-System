@@ -1,0 +1,12 @@
+# Text files get the line endings of the machine they are checked out on.
+* text=auto
+
+# make reads the recipes line by line and a stray carriage return ends up in
+# the command, so this one file keeps its line endings everywhere.
+Makefile text eol=lf
+
+# The pictures and the documentation must never be touched.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.zip binary

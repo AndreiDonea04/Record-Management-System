@@ -26,9 +26,7 @@ endif
 
 # --- the two kinds of machine this is built on -------------------------------
 ifeq ($(OS),Windows_NT)
-    EXE     := .exe
-    mkdir    = @if not exist "$(subst /,\,$1)" mkdir "$(subst /,\,$1)"
-    rmdir_p  = @if exist "$(subst /,\,$1)" rmdir /s /q "$(subst /,\,$1)"
+    EXE := .exe
     # MinGW builds otherwise look for libstdc++-6.dll and two more beside them,
     # and the program will not start on a machine without the compiler. Built
     # in, the .exe in bin/ runs anywhere on its own. The MySQL build is left
@@ -37,9 +35,23 @@ ifeq ($(OS),Windows_NT)
         LDFLAGS += -static
     endif
 else
-    EXE     :=
-    mkdir    = @mkdir -p $1
-    rmdir_p  = @rm -rf $1
+    EXE :=
+endif
+
+# --- which shell the recipes will actually be run with -----------------------
+# On Windows that is cmd.exe, unless an sh.exe is somewhere on the PATH, and
+# then make uses that instead. It is on the PATH whenever make is started from
+# Git Bash or MSYS2, which is often. The two need different commands to make
+# and to remove a folder, so this asks rather than guessing from the operating
+# system: a POSIX shell turns $$ into its process id, cmd.exe leaves it alone.
+# ($(SHELL) is no help here; on Windows it reads "sh.exe" either way.)
+# Both sides are written $$$$ so that make hands a literal $$ to each of them.
+ifeq ($(shell echo $$$$),$$$$)
+    mkdir   = @if not exist "$(subst /,\,$1)" mkdir "$(subst /,\,$1)"
+    rmdir_p = @if exist "$(subst /,\,$1)" rmdir /s /q "$(subst /,\,$1)"
+else
+    mkdir   = @mkdir -p $1
+    rmdir_p = @rm -rf $1
 endif
 
 BUILD_DIR := build
@@ -77,7 +89,6 @@ $(BUILD_DIR)/%.o: %.cpp
 	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 test: $(TEST_TARGET)
-	@echo.
 	./$(TEST_TARGET)
 
 run: $(TARGET)

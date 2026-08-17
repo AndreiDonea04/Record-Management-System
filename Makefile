@@ -29,6 +29,13 @@ ifeq ($(OS),Windows_NT)
     EXE     := .exe
     mkdir    = @if not exist "$(subst /,\,$1)" mkdir "$(subst /,\,$1)"
     rmdir_p  = @if exist "$(subst /,\,$1)" rmdir /s /q "$(subst /,\,$1)"
+    # MinGW builds otherwise look for libstdc++-6.dll and two more beside them,
+    # and the program will not start on a machine without the compiler. Built
+    # in, the .exe in bin/ runs anywhere on its own. The MySQL build is left
+    # dynamic, because the connector comes as a DLL in any case.
+    ifndef MYSQL
+        LDFLAGS += -static
+    endif
 else
     EXE     :=
     mkdir    = @mkdir -p $1

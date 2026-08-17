@@ -1,11 +1,80 @@
 // Record Management System - the entry point.
 //
 // Everything the program does lives in src/. This file only reads the command
-// line, builds the store the user asked for and hands it to the menu.
+// line, opens the store the records are kept in and hands it to the menu.
 
+#include <exception>
 #include <iostream>
+#include <string>
 
-int main() {
-    std::cout << "Record Management System\n";
-    return 0;
+#include "cli/Application.h"
+#include "domain/Errors.h"
+#include "service/RecordService.h"
+#include "storage/FileRecordStore.h"
+
+namespace {
+
+const char* const kDefaultDataFile = "data/records.rms";
+
+void printHelp(const char* program) {
+    std::cout << "Record Management System\n\n"
+              << "  " << program << " [--file <path>]\n\n"
+              << "  --file <path>  the data file to work on\n"
+              << "                 (" << kDefaultDataFile << " when it is not given)\n"
+              << "  --help         this text\n";
+}
+
+/// Tells the user about the lines of the data file that could not be read,
+/// before the menu covers them up. The program carries on with the rest.
+void reportProblems(const rms::FileRecordStore& store) {
+    const std::vector<std::string> problems = store.load().problems;
+    if (problems.empty()) {
+        return;
+    }
+    std::cout << "  Warning: " << problems.size()
+              << " line(s) of the data file could not be read and were skipped:\n";
+    for (const std::string& problem : problems) {
+        std::cout << "    " << problem << '\n';
+    }
+    std::cout << "  The file has not been changed. The other records are there.\n";
+}
+
+}  // namespace
+
+int main(int argc, char* argv[]) {
+    std::string dataFile = kDefaultDataFile;
+
+    for (int index = 1; index < argc; ++index) {
+        const std::string argument = argv[index];
+        if (argument == "--help" || argument == "-h") {
+            printHelp(argv[0]);
+            return 0;
+        }
+        if (argument == "--file" || argument == "-f") {
+            if (index + 1 >= argc) {
+                std::cerr << "--file needs the path of a data file after it.\n";
+                return 2;
+            }
+            dataFile = argv[++index];
+            continue;
+        }
+        std::cerr << "I do not know the option \"" << argument << "\". Try --help.\n";
+        return 2;
+    }
+
+    try {
+        rms::FileRecordStore store(dataFile);
+        reportProblems(store);
+
+        rms::RecordService service(store);
+        rms::Application application(service, std::cin, std::cout);
+        return application.run();
+    } catch (const rms::RecordError& error) {
+        // The store could not be opened at all; there is no menu to go back to.
+        std::cerr << "The program cannot start: " << error.what() << '\n';
+        return 1;
+    } catch (const std::exception& error) {
+        std::cerr << "Something went wrong: " << error.what() << '\n';
+        return 1;
+    }
 }

@@ -1,14 +1,25 @@
 #include "cli/Application.h"
 
+#include <filesystem>
+#include <memory>
 #include <ostream>
 #include <string>
 #include <vector>
 
 #include "domain/Errors.h"
 #include "domain/Validator.h"
+#include "export/CsvExporter.h"
 #include "service/RecordService.h"
+#include "service/RecordSorter.h"
 
 namespace rms {
+
+namespace {
+
+/// Where an export goes when the user just presses Enter.
+const char* const kDefaultCsvFile = "exports/records.csv";
+
+}  // namespace
 
 Application::Application(RecordService& service, std::istream& in, std::ostream& out)
     : service_(service),
@@ -24,6 +35,9 @@ int Application::run() {
     menu_.add('4', "Search by title, author or genre", [this] { searchByText(); });
     menu_.add('5', "Update a record", [this] { updateRecord(); });
     menu_.add('6', "Delete a record", [this] { deleteRecord(); });
+    menu_.addSeparator();
+    menu_.add('7', "Show the records in order", [this] { showSortedRecords(); });
+    menu_.add('8', "Export to a CSV file", [this] { exportToCsv(); });
     menu_.addSeparator();
     menu_.add('q', "Quit", [this] { menu_.stop(); });
 
@@ -169,6 +183,51 @@ void Application::deleteRecord() {
     service_.deleteRecord(found->id());
     refreshSubtitle();
     menu_.setNotice("Deleted " + found->summary() + ".");
+}
+
+void Application::showSortedRecords() {
+    out_ << "  Show the records in order\n"
+         << "  -------------------------\n\n"
+         << "    [i]  by ID\n"
+         << "    [t]  by title\n"
+         << "    [a]  by author\n"
+         << "    [y]  by year\n\n";
+
+    const char field = reader_.readChoice("  Order by: ", "itay");
+    const bool descending = !reader_.readYesNo("  Smallest first?", true);
+
+    const std::unique_ptr<RecordComparator> comparator =
+        RecordSorter::comparatorFor(field, descending);
+    const std::vector<Book> ordered = RecordSorter::sorted(service_.allRecords(), *comparator);
+
+    out_ << "\n  In order of " << comparator->name() << ":\n\n";
+    printer_.printTable(ordered);
+    out_ << "\n  This is only the way the list is shown. The file has not been changed.\n";
+    reader_.pause();
+}
+
+void Application::exportToCsv() {
+    out_ << "  Export to a CSV file\n"
+         << "  --------------------\n\n";
+    if (service_.empty()) {
+        out_ << "  There are no records to export yet.\n";
+        reader_.pause();
+        return;
+    }
+
+    const std::string given =
+        reader_.readLine("  File to write [" + std::string(kDefaultCsvFile) + "]: ");
+    const std::filesystem::path path = given.empty() ? kDefaultCsvFile : given;
+
+    if (std::filesystem::exists(path) &&
+        !reader_.readYesNo("  " + path.string() + " is there already. Overwrite it?", false)) {
+        menu_.setNotice("Nothing was exported.");
+        return;
+    }
+
+    const CsvExporter exporter;
+    const std::size_t written = exporter.exportToFile(service_.allRecords(), path);
+    menu_.setNotice(std::to_string(written) + " record(s) written to " + path.string() + ".");
 }
 
 }  // namespace rms

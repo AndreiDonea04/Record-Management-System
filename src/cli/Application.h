@@ -36,6 +36,8 @@ private:
     void searchByText();
     void updateRecord();
     void deleteRecord();
+    void showSortedRecords();
+    void exportToCsv();
 
     // --- the pieces they share ----------------------------------------------
     /// Puts the number of records under the title of the menu.

@@ -8,10 +8,13 @@
 // would work just as well against the MySQL store.
 
 #include <iosfwd>
+#include <optional>
+#include <string>
 
 #include "cli/InputReader.h"
 #include "cli/Menu.h"
 #include "cli/TablePrinter.h"
+#include "domain/Book.h"
 
 namespace rms {
 
@@ -29,10 +32,19 @@ private:
     // --- the entries of the menu --------------------------------------------
     void addRecord();
     void displayAllRecords();
+    void searchRecordByID();
+    void searchByText();
+    void updateRecord();
+    void deleteRecord();
 
     // --- the pieces they share ----------------------------------------------
     /// Puts the number of records under the title of the menu.
     void refreshSubtitle();
+
+    /// Asks for an ID and hands back the record that has it. Prints the "no
+    /// such record" message and hands back nothing when there is none, which
+    /// is what search, update and delete all need to do first.
+    std::optional<Book> askForRecord(const std::string& prompt);
 
     RecordService& service_;
     InputReader reader_;

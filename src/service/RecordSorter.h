@@ -45,7 +45,10 @@ public:
     std::string name() const override { return "title"; }
 };
 
-/// A to Z by author, and by title within one author.
+/// A to Z by the author field as it was typed, and by title within one author.
+/// Note that this is not by surname: "Frank Herbert" files under F. Finding
+/// the surname in a free line of text cannot be done reliably, so a user who
+/// wants shelf order should enter the author as "Herbert, Frank".
 class ByAuthor : public RecordComparator {
 public:
     bool before(const Book& first, const Book& second) const override;
